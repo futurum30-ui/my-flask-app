@@ -1,0 +1,75 @@
+<!-- templates/manager.html -->
+{% extends "base.html" %}
+{% block title %}응답 관리{% endblock %}
+{% block content %}
+
+<div class="container mt-4">
+  <h1 class="mb-3">응답 관리</h1>
+
+  <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <a href="{{ url_for('index') }}" class="btn btn-link p-0">&larr; 홈으로</a>
+  </div>
+
+  <!-- Admin Navigation -->
+  <ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+      <a class="nav-link" href="{{ url_for('survey.designer') }}">설문 작성</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="{{ url_for('survey.admin_surveys') }}">설문관리</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="{{ url_for('survey.survey_list') }}">설문 응답(목록)</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link active" href="{{ url_for('survey.manager') }}">응답 관리</a>
+    </li>
+  </ul>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ 'warning' if category=='warning' else 'info' if category=='info' else category }} mb-2">
+          {{ message }}
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle">
+      <thead class="table-dark">
+        <tr>
+          <th>설문 이름</th>
+          <th style="width:120px;">응답 개수</th>
+          <th style="width:200px;">마지막 제출일</th>
+          <th style="width:320px;">액션</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% if rows and rows|length > 0 %}
+        {% for r in rows %}
+          <tr>
+            <td>{{ r[0] }}</td>
+            <td>{{ r[1] }}</td>
+            <td>{{ r[2] }}</td>
+            <td class="d-flex flex-wrap gap-2">
+              <a href="{{ url_for('survey.view_details', survey_name=r[0]) }}" class="btn btn-sm btn-info">세부 정보</a>
+              <a href="{{ url_for('survey.export_survey', survey_name=r[0]) }}" class="btn btn-sm btn-success">엑셀 내보내기</a>
+              <a href="{{ url_for('survey.delete_survey', survey_name=r[0]) }}"
+                 class="btn btn-sm btn-danger"
+                 onclick="return confirm('정말 삭제하시겠습니까?');">삭제</a>
+            </td>
+          </tr>
+        {% endfor %}
+      {% else %}
+        <tr>
+          <td colspan="4" class="text-center text-muted">저장된 응답이 없습니다.</td>
+        </tr>
+      {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

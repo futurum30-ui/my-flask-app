@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>설문 조사</title>
+</head>
+<body>
+    <h1>설문 조사</h1>
+    <form action="/cgi-bin/survey.cgi" method="post">
+        <label for="name">이름:</label>
+        <input type="text" name="name" id="name" required><br><br>
+        
+        <label for="age">나이:</label>
+        <input type="number" name="age" id="age" required><br><br>
+        
+        <label for="favorite_language">좋아하는 프로그래밍 언어:</label>
+        <select name="favorite_language" id="favorite_language" required>
+            <option value="">선택하세요</option>
+            <option value="Python">Python</option>
+            <option value="JavaScript">JavaScript</option>
+            <option value="Java">Java</option>
+            <option value="C++">C++</option>
+            <option value="기타">기타</option>
+        </select><br><br>
+        
+        <label for="comment">의견:</label><br>
+        <textarea name="comment" id="comment" rows="4" cols="50"></textarea><br><br>
+        
+        <input type="submit" value="제출">
+    </form>
+</body>
+</html>

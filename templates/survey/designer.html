@@ -1,0 +1,649 @@
+{# templates/designer.html #}
+{% extends "base.html" %}
+{% block title %}설문 작성{% endblock %}
+{% block content %}
+<h1 class="mb-4">설문 작성 (Survey Designer)</h1>
+<a href="{{ url_for('index') }}" class="btn btn-link">&larr; 홈으로</a>
+
+<!-- Survey Navigation -->
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link active" href="{{ url_for('survey.designer') }}">설문 작성</a></li>
+  <li class="nav-item"><a class="nav-link" href="{{ url_for('survey.admin_surveys') }}">설문관리</a></li>
+  <li class="nav-item"><a class="nav-link" href="{{ url_for('survey.survey_list') }}">설문 응답(목록)</a></li>
+  <li class="nav-item"><a class="nav-link" href="{{ url_for('survey.manager') }}">응답 관리</a></li>
+</ul>
+
+<!-- ✅ 액션바: 설문 다운로드(저장) / 설문 게시 -->
+<div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+  <form method="post" class="me-2">
+    <input type="hidden" name="action" value="save_survey">
+    <button type="submit" class="btn btn-sm btn-outline-primary">설문 저장 (다운로드)</button>
+  </form>
+  <form method="post">
+    <input type="hidden" name="action" value="publish_survey">
+    <button type="submit" class="btn btn-sm btn-success">설문 게시</button>
+  </form>
+</div>
+
+<!-- 설문 파일 로드 -->
+<div class="card mb-4">
+  <div class="card-header"><strong>설문 파일 로드</strong></div>
+  <div class="card-body">
+    <form method="post" enctype="multipart/form-data">
+      <input type="hidden" name="action" value="load_survey">
+      <div class="mb-3">
+        <label class="form-label">설문 JSON 파일 선택</label>
+        <input type="file" class="form-control" name="survey_file" accept=".json">
+      </div>
+      <button type="submit" class="btn btn-primary">설문 로드</button>
+    </form>
+  </div>
+</div>
+
+<!-- 설문 정보 -->
+<div class="card mb-4">
+  <div class="card-header"><strong>설문 정보</strong></div>
+  <div class="card-body">
+    <form method="post">
+      <input type="hidden" name="action" value="set_name">
+      <div class="mb-3">
+        <label class="form-label">설문 이름</label>
+        <input type="text" class="form-control" name="survey_name" value="{{ survey.get('name','') }}">
+      </div>
+      <button type="submit" class="btn btn-primary">설정</button>
+    </form>
+  </div>
+</div>
+
+<!-- ✅ 설문 안내 이미지 설정 -->
+<div class="card mb-4">
+  <div class="card-header"><strong>설문 안내문 (이미지)</strong></div>
+  <div class="card-body">
+    {% if survey.get('instruction_image') %}
+      <p>현재 설정된 안내 이미지:</p>
+      <div class="mb-3">
+        <img src="{{ survey.get('instruction_image') }}" class="img-fluid border" alt="설문 안내 이미지">
+      </div>
+    {% else %}
+      <p class="text-muted">현재 설정된 안내 이미지가 없습니다.</p>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data">
+      <input type="hidden" name="action" value="set_instruction">
+      <div class="mb-3">
+        <label class="form-label">안내 이미지 파일 선택</label>
+        <input type="file" class="form-control" name="instruction_image" accept="image/*">
+        <small class="form-text text-muted">
+          설문 응답자가 "시작하기" 전에 보여줄 안내 이미지입니다. (jpg, png 등)
+        </small>
+      </div>
+
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">안내 이미지 설정</button>
+        {% if survey.get('instruction_image') %}
+          <button type="submit" name="clear_instruction" value="1"
+                  class="btn btn-outline-danger"
+                  onclick="return confirm('현재 안내 이미지를 삭제하시겠습니까?');">
+            안내 이미지 삭제
+          </button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 문항 추가 -->
+<div class="card mb-4">
+  <div class="card-header"><strong>문항 추가</strong></div>
+  <div class="card-body">
+    <form method="post" id="q-form">
+      <input type="hidden" name="action" value="add_question">
+
+      <div class="mb-3">
+        <label class="form-label">문항 내용</label>
+        <input type="text" class="form-control" name="question_text" required>
+      </div>
+
+      <!-- ✅ 추가: 필수응답 체크 -->
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" id="required" name="required">
+        <label class="form-check-label" for="required">
+          필수 응답 문항
+        </label>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label">문항 유형</label>
+        <select class="form-select" name="question_type" id="question_type" onchange="toggleBlocks(this.value)">
+          <option value="객관식">객관식</option>
+          <option value="주관식">주관식</option>
+          <option value="설명문">설명문</option>
+          <option value="표">표 (행×열 매트릭스)</option>
+        </select>
+      </div>
+
+      <!-- 객관식 옵션 -->
+      <div class="mb-3" id="options_div">
+        <label class="form-label">옵션 (콤마로 구분)</label>
+        <input type="text" class="form-control" name="options" placeholder="예) 매우 좋음, 좋음, 보통, 나쁨, 매우 나쁨">
+      </div>
+      <div class="mb-3" id="multiple_div">
+        <label class="form-label">응답 선택 방식</label>
+        <select class="form-select" name="allow_multiple">
+          <option value="false">단일 선택</option>
+          <option value="true" selected>다중 선택</option>
+        </select>
+      </div>
+
+      <!-- 객관식: 그룹별 선택 제약 -->
+      <div class="mb-3" id="choice_groups_div">
+        <label class="form-label">그룹별 선택 제약 (선택사항)</label>
+        <input type="text" class="form-control" name="choice_groups"
+               placeholder="예: 1-5:1;6-10:1 (1~5 중 1개, 6~10 중 1개)">
+        <small class="form-text text-muted">
+          형식: <code>시작번호-끝번호:선택개수</code> 를 세미콜론(;)으로 구분해 여러 그룹을 입력합니다.<br>
+          예) <code>1-5:1;6-10:1</code> → 1~5에서 1개, 6~10에서 1개를 반드시 선택해야 합니다.
+        </small>
+      </div>
+
+      <!-- 설명문 스타일 옵션 -->
+      <div class="mb-3" id="style_div" style="display:none;">
+        <label class="form-label">글자 크기 (px)</label>
+        <input type="number" class="form-control mb-2" name="font_size" value="14" min="8" max="72">
+        <label class="form-label">글자 색상</label>
+        <input type="color" class="form-control form-control-color mb-2" name="font_color" value="#000000">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="font_weight" id="font_weight">
+          <label class="form-check-label" for="font_weight">굵게 (bold)</label>
+        </div>
+      </div>
+
+      <!-- 표 빌더 -->
+      <div class="mb-3" id="table_div" style="display:none;">
+
+        <!-- 0) 공통 모드/행/열 -->
+        <div class="row g-2 align-items-end">
+          <div class="col-12 col-sm-4">
+            <label class="form-label">응답 방식</label>
+            <select class="form-select" name="table_mode" id="table_mode">
+              <option value="single">객관식(단일)</option>
+              <option value="multi">객관식(다중)</option>
+              <option value="text">주관식(행별 텍스트)</option>
+            </select>
+          </div>
+          <div class="col-12 col-sm-8 text-sm-end">
+            <button type="button" class="btn btn-outline-secondary btn-sm me-1" id="add_row">행 추가</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm me-1" id="remove_row">행 삭제</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm me-1" id="add_col">열 추가</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="remove_col">열 삭제</button>
+          </div>
+        </div>
+
+        <!-- multi 모드용: 열 그룹 제약 -->
+        <div class="row g-2 mt-2" id="table_choice_groups_row">
+          <div class="col-12">
+            <label class="form-label">열 그룹별 선택 제약 (객관식·다중에서만 사용)</label>
+            <input type="text" class="form-control" name="table_choice_groups"
+                   placeholder="예: 1-5:1;6-10:1 (1~5 중 1개, 6~10 중 1개)">
+            <small class="form-text text-muted">
+              형식: <code>시작열-끝열:선택개수</code> 를 세미콜론(;)으로 구분해 여러 그룹을 입력합니다.
+              예) <code>1-5:1;6-10:1</code> → 각 행에서 1~5 중 1개, 6~10 중 1개를 선택해야 합니다.
+              (응답 화면에서 행마다 검사됩니다.)
+            </small>
+          </div>
+        </div>
+
+        <!-- (간단) 상위 그룹헤더 설정 -->
+        <div class="card mt-3">
+          <div class="card-header py-2"><strong>상위 그룹헤더 (2단 헤더)</strong></div>
+          <div class="card-body py-2">
+            <div class="row g-2 align-items-end">
+              <div class="col-12 col-md-2">
+                <label class="form-label">시작 열(1부터)</label>
+                <input type="number" min="1" class="form-control form-control-sm" id="gh_start" placeholder="예: 1">
+              </div>
+              <div class="col-12 col-md-2">
+                <label class="form-label">칸 수</label>
+                <input type="number" min="1" class="form-control form-control-sm" id="gh_span" placeholder="예: 5">
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label">라벨</label>
+                <input type="text" class="form-control form-control-sm" id="gh_label" placeholder="예: 수행빈도">
+              </div>
+              <div class="col-12 col-md-2">
+                <button type="button" class="btn btn-sm btn-outline-primary w-100" id="gh_add">추가</button>
+              </div>
+            </div>
+            <div class="mt-2">
+              <button type="button" class="btn btn-sm btn-outline-info" id="gh_preset_half">프리셋: 좌/우 반반 그룹</button>
+              <small class="text-muted ms-2">현재 열 개수를 기준으로 2개 그룹을 자동 배치합니다.</small>
+            </div>
+            <ul class="list-group list-group-sm mt-3" id="gh_list"></ul>
+            <input type="hidden" name="table_header_groups" id="table_header_groups">
+          </div>
+        </div>
+
+        <!-- 3) 본문(행/열 라벨 + 미리보기) -->
+        <div class="table-responsive mt-3">
+          <table class="table table-bordered align-middle" id="table_builder">
+            <thead class="table-light">
+              <tr id="tb_head">
+                <th style="width:28%;">항목 \ 선택지</th>
+              </tr>
+            </thead>
+            <tbody id="tb_body"></tbody>
+          </table>
+        </div>
+        <div class="form-text">
+          * 맨 윗줄(헤더)은 선택지 라벨 입력칸, 왼쪽 첫열은 항목 이름입니다.
+          <br>* 2단 헤더는 "상위 그룹헤더"에서 시작열/칸수/라벨로 구성하세요.
+        </div>
+
+        <!-- 4) 전송용 hidden 필드 -->
+        <input type="hidden" name="table_merges" id="table_merges">
+        <input type="hidden" name="table_cell_text" id="table_cell_text">
+        <input type="hidden" name="table_borders_global" id="table_borders_global">
+        <input type="hidden" name="table_borders_cells" id="table_borders_cells">
+      </div>
+
+      <button type="submit" class="btn btn-primary mt-2">문항 추가</button>
+    </form>
+  </div>
+</div>
+
+<!-- 작성된 문항 리스트 (드래그 앤 드롭 지원) -->
+<div class="card mb-4">
+  <div class="card-header"><strong>작성된 문항</strong></div>
+  <div class="card-body">
+    {% if survey.questions %}
+      <ul id="question-list" class="list-group">
+        {% for q in survey.questions %}
+          <li class="list-group-item q-item" data-idx="{{ loop.index0 }}">
+            <div class="d-flex justify-content-between align-items-start">
+              <div class="d-flex align-items-start gap-2">
+                <span class="drag-handle me-2" title="드래그해서 순서 변경" style="cursor:grab;">☰</span>
+                <div>
+                  <strong>{{ loop.index }}.</strong> {{ q.question }} <small>({{ q.type }})</small>
+
+                  {# ✅ 추가: 필수 배지 표시 #}
+                  {% if q.get('required') %}
+                    <span class="badge bg-danger ms-2">필수</span>
+                  {% endif %}
+
+                  {% if q.type == '객관식' %}
+                    <div class="mt-1">
+                      옵션: {{ q.options|join(', ') }} /
+                      선택: {% if q.allow_multiple %}다중{% else %}단일{% endif %}
+                    </div>
+                    {% if q.choice_groups is defined and q.choice_groups %}
+                      <div class="small text-muted mt-1">
+                        그룹 제약:
+                        {% for g in q.choice_groups %}
+                          [{{ g.start + 1 }}~{{ g.end + 1 }}: {{ g.min }}개]
+                          {% if not loop.last %}, {% endif %}
+                        {% endfor %}
+                      </div>
+                    {% endif %}
+
+                  {% elif q.type == '설명문' %}
+                    <div class="mt-1">
+                      스타일:
+                      크기 {{ q.font_size }}px,
+                      색상 <span style="display:inline-block;width:1em;height:1em;background:{{ q.font_color }};border:1px solid #ccc;"></span>,
+                      {% if q.font_weight %}굵게{% else %}보통{% endif %}
+                    </div>
+
+                  {% elif q.type == '표' %}
+                    {% set t = q.table %}
+                    <div class="mt-1">
+                      행 {{ t.rows|length }}개 /
+                      {% if t.mode in ['single','multi'] %}
+                        열 {{ t.cols|length }}개( {{ t.cols|join(', ') }} ) / 모드: {{ '단일' if t.mode=='single' else '다중' }}
+                      {% else %}
+                        모드: 주관식(행별 텍스트)
+                      {% endif %}
+                      {% if t.header and t.header.groups %}
+                        <div class="small text-muted mt-1">그룹헤더:
+                          {% for g in t.header.groups %}
+                            [{{ g.start }}~{{ g.start + g.span - 1 }}: {{ g.label }}]{% if not loop.last %}, {% endif %}
+                          {% endfor %}
+                        </div>
+                      {% endif %}
+                    </div>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="btn-group btn-group-sm">
+                <form method="post" class="d-inline">
+                  <input type="hidden" name="action" value="move_question">
+                  <input type="hidden" name="question_idx" value="{{ loop.index0 }}">
+                  <button type="submit" name="direction" value="up" class="btn btn-outline-secondary" title="위로">↑</button>
+                  <button type="submit" name="direction" value="down" class="btn btn-outline-secondary" title="아래로">↓</button>
+                </form>
+                <form method="post" class="d-inline">
+                  <input type="hidden" name="action" value="delete_question">
+                  <input type="hidden" name="question_idx" value="{{ loop.index0 }}">
+                  <button type="submit" class="btn btn-outline-danger" title="삭제">×</button>
+                </form>
+              </div>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>추가된 문항이 없습니다.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- SortableJS (드래그 앤 드롭) -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script>
+  function toggleBlocks(type) {
+    var opts    = document.getElementById('options_div');
+    var multi   = document.getElementById('multiple_div');
+    var style   = document.getElementById('style_div');
+    var tableV  = document.getElementById('table_div');
+    var grpDiv  = document.getElementById('choice_groups_div');
+
+    if (type === '객관식') {
+      opts.style.display  = 'block';
+      multi.style.display = 'block';
+      if (grpDiv) grpDiv.style.display = 'block';
+      style.style.display = 'none';
+      tableV.style.display= 'none';
+    } else if (type === '주관식') {
+      opts.style.display  = 'none';
+      multi.style.display = 'none';
+      if (grpDiv) grpDiv.style.display = 'none';
+      style.style.display = 'none';
+      tableV.style.display= 'none';
+    } else if (type === '설명문') {
+      opts.style.display  = 'none';
+      multi.style.display = 'none';
+      if (grpDiv) grpDiv.style.display = 'none';
+      style.style.display = 'block';
+      tableV.style.display= 'none';
+    } else if (type === '표') {
+      opts.style.display  = 'none';
+      multi.style.display = 'none';
+      if (grpDiv) grpDiv.style.display = 'none';
+      style.style.display = 'none';
+      tableV.style.display= 'block';
+      if (!window._tb_init_done) {
+        initTableBuilder(4, 4); // 기본 4x4
+        window._tb_init_done = true;
+      }
+    }
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    toggleBlocks(document.getElementById('question_type').value);
+  });
+
+  // ===== 공통 요소 핸들러 =====
+  const headRow = () => document.getElementById('tb_head');
+  const bodyEl  = () => document.getElementById('tb_body');
+  const modeSel = () => document.getElementById('table_mode');
+
+  // ===== 데이터 영역 메타 =====
+  const merges = [];
+  const cellText = {};
+  const borders = { global: {style:"solid", width:1, color:"#999"}, cells: {} };
+
+  // ===== 그룹헤더(2단) =====
+  let headerGroups = [];
+
+  function initTableBuilder(r=4, c=4) {
+    renderHead(c);
+    renderBody(r, c);
+    attachHandlers();
+    attachGroupHeaderUI();
+  }
+
+  function renderHead(c) {
+    const tr = headRow();
+    tr.innerHTML = '<th style="width:28%;">항목 \\\\ 선택지</th>';
+    for (let j=0; j<c; j++) {
+      const th = document.createElement('th');
+      th.className = 'text-center';
+      th.innerHTML = `<input type="text" class="form-control form-control-sm text-center"
+                           name="table_cols[]" placeholder="선택지 ${j+1}">`;
+      tr.appendChild(th);
+    }
+  }
+
+  function renderBody(r, c) {
+    const tbody = bodyEl();
+    tbody.innerHTML = '';
+    for (let i=0; i<r; i++) {
+      const tr = document.createElement('tr');
+
+      const td0 = document.createElement('td');
+      td0.innerHTML = `<input type="text" class="form-control form-control-sm"
+                             name="table_rows[]" placeholder="항목 ${i+1}">`;
+      tr.appendChild(td0);
+
+      for (let j=0; j<c; j++) {
+        const td = document.createElement('td');
+        td.className = 'text-center';
+        td.appendChild(makePreviewControl());
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+  }
+
+  function makePreviewControl() {
+    const mode = modeSel().value;
+    if (mode === 'single') {
+      const inp = document.createElement('input');
+      inp.type = 'radio'; inp.disabled = true;
+      return inp;
+    } else if (mode === 'multi') {
+      const inp = document.createElement('input');
+      inp.type = 'checkbox'; inp.disabled = true;
+      return inp;
+    } else {
+      const inp = document.createElement('input');
+      inp.type = 'text'; inp.disabled = true;
+      inp.className = 'form-control form-control-sm';
+      inp.placeholder = '텍스트';
+      return inp;
+    }
+  }
+
+  function rerenderPreviews() {
+    const tbody = bodyEl();
+    const rows = tbody.querySelectorAll('tr');
+    rows.forEach((tr) => {
+      const tds = tr.querySelectorAll('td');
+      for (let j=1; j<tds.length; j++) {
+        tds[j].innerHTML = '';
+        tds[j].appendChild(makePreviewControl());
+      }
+    });
+  }
+
+  function addRow() {
+    const tbody = bodyEl();
+    const colsCount = headRow().querySelectorAll('th').length - 1;
+    const tr = document.createElement('tr');
+    const idx = tbody.querySelectorAll('tr').length;
+
+    const td0 = document.createElement('td');
+    td0.innerHTML = `<input type="text" class="form-control form-control-sm"
+                           name="table_rows[]" placeholder="항목 ${idx+1}">`;
+    tr.appendChild(td0);
+
+    for (let j=0; j<colsCount; j++) {
+      const td = document.createElement('td');
+      td.className = 'text-center';
+      td.appendChild(makePreviewControl());
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+
+  function removeRow() {
+    const tbody = bodyEl();
+    const rows = tbody.querySelectorAll('tr');
+    if (rows.length > 1) tbody.removeChild(rows[rows.length - 1]);
+  }
+
+  function addCol() {
+    const tr = headRow();
+    const th = document.createElement('th');
+    const idx = tr.querySelectorAll('th').length;
+    th.className = 'text-center';
+    th.innerHTML = `<input type="text" class="form-control form-control-sm text-center"
+                         name="table_cols[]" placeholder="선택지 ${idx}">`;
+    tr.appendChild(th);
+
+    const tbody = bodyEl();
+    tbody.querySelectorAll('tr').forEach((row) => {
+      const td = document.createElement('td');
+      td.className = 'text-center';
+      td.appendChild(makePreviewControl());
+      row.appendChild(td);
+    });
+  }
+
+  function removeCol() {
+    const tr = headRow();
+    const ths = tr.querySelectorAll('th');
+    if (ths.length > 2) {
+      tr.removeChild(ths[ths.length - 1]);
+      const tbody = bodyEl();
+      tbody.querySelectorAll('tr').forEach(row => {
+        const tds = row.querySelectorAll('td');
+        if (tds.length > 1) row.removeChild(tds[tds.length - 1]);
+      });
+      const C = getColsCount();
+      headerGroups = headerGroups.filter(g => g.start < C && (g.start + g.span) <= C);
+      renderGroupHeaderList();
+    }
+  }
+
+  function getColsCount(){ return headRow().querySelectorAll('th').length - 1; }
+
+  function attachGroupHeaderUI() {
+    document.getElementById('gh_add').onclick = () => {
+      const C = getColsCount();
+      const start1 = parseInt(document.getElementById('gh_start').value || '1', 10);
+      const span   = parseInt(document.getElementById('gh_span').value || '1', 10);
+      const label  = (document.getElementById('gh_label').value || '').trim();
+      if (isNaN(start1) || isNaN(span) || start1 < 1 || span < 1) { alert('시작열/칸수를 확인하세요.'); return; }
+      const start0 = start1 - 1;
+      if (C === 0 || start0 >= C || start0 + span > C) { alert('현재 열 범위를 벗어났습니다.'); return; }
+      headerGroups.push({start: start0, span: span, label});
+      renderGroupHeaderList();
+    };
+    document.getElementById('gh_preset_half').onclick = () => {
+      const C = getColsCount();
+      if (C < 2) { alert('열이 2개 이상이어야 합니다.'); return; }
+      const left = Math.floor(C/2);
+      const right = C - left;
+      headerGroups = [
+        {start: 0, span: left, label: '수행빈도'},
+        {start: left, span: right, label: '중요도'}
+      ];
+      renderGroupHeaderList();
+    };
+    renderGroupHeaderList();
+  }
+
+  function renderGroupHeaderList() {
+    const ul = document.getElementById('gh_list');
+    ul.innerHTML = '';
+    const C = getColsCount();
+    headerGroups.sort((a,b)=>a.start-b.start);
+    headerGroups = headerGroups.filter(g => g.start < C && (g.start + g.span) <= C);
+    headerGroups.forEach((g, idx) => {
+      const li = document.createElement('li');
+      li.className = 'list-group-item d-flex justify-content-between align-items-center';
+      li.innerHTML = `<span>[${g.start+1} ~ ${g.start+g.span}] ${g.label || '(라벨 없음)'}</span>
+                      <button type="button" class="btn btn-sm btn-outline-danger">삭제</button>`;
+      li.querySelector('button').onclick = () => {
+        headerGroups.splice(idx,1);
+        renderGroupHeaderList();
+      };
+      ul.appendChild(li);
+    });
+  }
+
+  function attachHandlers() {
+    document.getElementById('add_row').onclick = addRow;
+    document.getElementById('remove_row').onclick = removeRow;
+    document.getElementById('add_col').onclick = addCol;
+    document.getElementById('remove_col').onclick = removeCol;
+
+    const modeSelect = document.getElementById('table_mode');
+    const choiceRow  = document.getElementById('table_choice_groups_row');
+
+    function updateTableChoiceGroupsRow() {
+      if (!choiceRow) return;
+      if (modeSelect.value === 'multi') {
+        choiceRow.style.display = 'flex';
+      } else {
+        choiceRow.style.display = 'none';
+      }
+    }
+
+    modeSelect.onchange = function() {
+      rerenderPreviews();
+      updateTableChoiceGroupsRow();
+    };
+
+    updateTableChoiceGroupsRow();
+
+    document.getElementById('q-form').addEventListener('submit', ()=>{
+      document.getElementById('table_merges').value = JSON.stringify(merges);
+      document.getElementById('table_cell_text').value = JSON.stringify(cellText);
+      document.getElementById('table_borders_global').value = JSON.stringify(borders.global);
+      document.getElementById('table_borders_cells').value = JSON.stringify(borders.cells);
+      document.getElementById('table_header_groups').value = JSON.stringify(headerGroups);
+    });
+  }
+
+  (function() {
+    const list = document.getElementById('question-list');
+    if (!list) return;
+    const getOrderPayload = () => Array.from(list.querySelectorAll('.q-item')).map(li => parseInt(li.dataset.idx, 10));
+    const updateDataIdxSequential = () => {
+      Array.from(list.querySelectorAll('.q-item')).forEach((li, i) => {
+        li.dataset.idx = String(i);
+        const strong = li.querySelector('strong');
+        if (strong) strong.textContent = (i + 1) + '.';
+      });
+    };
+    new Sortable(list, {
+      animation: 150,
+      handle: '.drag-handle',
+      ghostClass: 'drag-ghost',
+      onEnd: async function () {
+        try {
+          const order = getOrderPayload();
+          const res = await fetch(`{{ url_for('survey.designer_reorder') }}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ order })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) { console.error('Reorder failed:', data); alert('순서 저장에 실패했습니다.'); return; }
+          updateDataIdxSequential();
+        } catch (e) {
+          console.error(e);
+          alert('네트워크 오류로 순서를 저장하지 못했습니다.');
+        }
+      }
+    });
+  })();
+</script>
+
+<style>
+  .drag-ghost { opacity: 0.6; }
+  .drag-handle { user-select: none; }
+</style>
+
+{% endblock %}

@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}회원가입{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header"><h3>회원가입</h3></div>
+  <div class="card-body">
+    <form method="post">
+      <!-- 이름 -->
+      <div class="mb-3">
+        <label class="form-label">이름</label>
+        <input type="text" class="form-control" name="name"
+               value="{{ form_data.name if form_data is defined else '' }}">
+      </div>
+
+      <!-- 소속 권역 -->
+      <div class="mb-3">
+        <label class="form-label">
+          소속 권역 <small class="text-muted">(모집홍보관들만 선택하세요.)</small>
+        </label>
+        <select class="form-select" name="region_affiliation">
+          <option value="">권역 선택</option>
+          <option value="인천경기"   {% if form_data is defined and form_data.region_affiliation=='인천경기'   %}selected{% endif %}>인천경기</option>
+          <option value="경기북부"   {% if form_data is defined and form_data.region_affiliation=='경기북부'   %}selected{% endif %}>경기북부</option>
+          <option value="경기동부"   {% if form_data is defined and form_data.region_affiliation=='경기동부'   %}selected{% endif %}>경기동부</option>
+          <option value="경기남부"   {% if form_data is defined and form_data.region_affiliation=='경기남부'   %}selected{% endif %}>경기남부</option>
+          <option value="경기서부"   {% if form_data is defined and form_data.region_affiliation=='경기서부'   %}selected{% endif %}>경기서부</option>
+          <option value="강원동부"   {% if form_data is defined and form_data.region_affiliation=='강원동부'   %}selected{% endif %}>강원동부</option>
+          <option value="강원남부"   {% if form_data is defined and form_data.region_affiliation=='강원남부'   %}selected{% endif %}>강원남부</option>
+          <option value="강원서부"   {% if form_data is defined and form_data.region_affiliation=='강원서부'   %}selected{% endif %}>강원서부</option>
+          <option value="광주전남"   {% if form_data is defined and form_data.region_affiliation=='광주전남'   %}selected{% endif %}>광주전남</option>
+          <option value="대전충남"   {% if form_data is defined and form_data.region_affiliation=='대전충남'   %}selected{% endif %}>대전충남</option>
+          <option value="전북"       {% if form_data is defined and form_data.region_affiliation=='전북'       %}selected{% endif %}>전북</option>
+          <option value="충북"       {% if form_data is defined and form_data.region_affiliation=='충북'       %}selected{% endif %}>충북</option>
+          <option value="경남"       {% if form_data is defined and form_data.region_affiliation=='경남'       %}selected{% endif %}>경남</option>
+          <option value="대구경북"   {% if form_data is defined and form_data.region_affiliation=='대구경북'   %}selected{% endif %}>대구경북</option>
+          <option value="부산울산"   {% if form_data is defined and form_data.region_affiliation=='부산울산'   %}selected{% endif %}>부산울산</option>
+          <option value="서울"       {% if form_data is defined and form_data.region_affiliation=='서울'       %}selected{% endif %}>서울</option>
+        </select>
+      </div>
+
+      <!-- 성별 (라디오 버튼) -->
+      <div class="mb-3">
+        <label class="form-label">성별</label>
+        <div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="gender" id="genderMale" value="남자"
+                   {% if form_data is defined and form_data.gender == '남자' %}checked{% endif %}>
+            <label class="form-check-label" for="genderMale">남자</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="gender" id="genderFemale" value="여자"
+                   {% if form_data is defined and form_data.gender == '여자' %}checked{% endif %}>
+            <label class="form-check-label" for="genderFemale">여자</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- 생년월일 -->
+      <div class="mb-3">
+        <label class="form-label">생년월일</label>
+        <input type="date" class="form-control" name="birth"
+               value="{{ form_data.birth if form_data is defined else '' }}">
+      </div>
+
+      <!-- 핸드폰번호 -->
+      <div class="mb-3">
+        <label class="form-label">핸드폰번호</label>
+        <input type="text" class="form-control" name="phone"
+               value="{{ form_data.phone if form_data is defined else '' }}">
+      </div>
+
+      <!-- 이메일 -->
+      <div class="mb-3">
+        <label class="form-label">이메일</label>
+        <div class="input-group">
+          <input type="text" class="form-control" name="email_local" placeholder="아이디"
+                 value="{{ form_data.email_local if form_data is defined else '' }}">
+          <span class="input-group-text">@</span>
+          <select class="form-select" name="email_domain" id="emailDomainSelect">
+            <option value="">도메인 선택</option>
+            <option value="naver.com" {% if form_data is defined and form_data.email_domain=='naver.com' %}selected{% endif %}>naver.com</option>
+            <option value="gmail.com" {% if form_data is defined and form_data.email_domain=='gmail.com' %}selected{% endif %}>gmail.com</option>
+            <option value="daum.net" {% if form_data is defined and form_data.email_domain=='daum.net' %}selected{% endif %}>daum.net</option>
+            <option value="direct" {% if form_data is defined and form_data.email_domain=='direct' %}selected{% endif %}>직접입력</option>
+          </select>
+          <input type="text" class="form-control" name="email_domain_custom" id="emailDomainCustom"
+                 placeholder="도메인 입력" style="display: none;"
+                 value="{{ form_data.email_domain_custom if form_data is defined else '' }}">
+        </div>
+      </div>
+
+      <!-- 아이디 -->
+      <div class="mb-3">
+        <label class="form-label">아이디</label>
+        <input type="text" class="form-control" name="username"
+               value="{{ form_data.username if form_data is defined else '' }}">
+      </div>
+
+      <!-- 비밀번호 -->
+      <div class="mb-3">
+        <label class="form-label">비밀번호</label>
+        <input type="password" class="form-control" name="password">
+      </div>
+
+      <!-- 비밀번호 확인 -->
+      <div class="mb-3">
+        <label class="form-label">비밀번호 확인</label>
+        <input type="password" class="form-control" name="confirm">
+      </div>
+
+      <!-- 개인정보·마케팅 동의 -->
+      <div class="mb-3">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="agree_privacy" id="agreePrivacy" required>
+          <label class="form-check-label" for="agreePrivacy">
+            개인정보 수집 및 이용에 동의하시겠습니까? (필수)
+          </label>
+          <a href="#" class="btn btn-link btn-sm" onclick="return openPrivacy();">자세히</a>
+        </div>
+        <div class="form-check mt-2">
+          <input class="form-check-input" type="checkbox" name="agree_marketing" id="agreeMarketing">
+          <label class="form-check-label" for="agreeMarketing">
+            간부모집 일정 및 소식정보에 관한 메시지·이메일 등 정보 안내에 동의하시겠습니까? (선택)
+          </label>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary">회원가입</button>
+    </form>
+
+    <p class="mt-3">
+      이미 회원이신가요? <a href="{{ url_for('login') }}">로그인</a>
+    </p>
+  </div>
+</div>
+
+<script>
+// 도메인 선택에 따라 직접입력 창 표시
+document.getElementById('emailDomainSelect').addEventListener('change', function() {
+  var custom = document.getElementById('emailDomainCustom');
+  custom.style.display = (this.value === 'direct') ? 'block' : 'none';
+});
+
+// 개인정보 전문 팝업
+function openPrivacy() {
+  window.open('/privacy', '개인정보동의', 'width=600,height=500,scrollbars=yes');
+  return false;
+}
+</script>
+{% endblock %}

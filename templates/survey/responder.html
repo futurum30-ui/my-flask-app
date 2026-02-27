@@ -1,0 +1,500 @@
+{% extends "base.html" %}
+{% block title %}설문 응답{% endblock %}
+{% block content %}
+
+<div class="container mt-4">
+  <h1 class="mb-3">설문 응답</h1>
+
+  <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <a href="{{ url_for('index') }}" class="btn btn-link p-0">&larr; 홈으로</a>
+
+    <a href="{{ url_for('survey.survey_list') }}" class="btn btn-outline-secondary btn-sm">
+      다른 설문 선택(목록)
+    </a>
+
+    {# 선택된 설문이 있으면 안내 다시보기(선택) #}
+    {% if session.get('selected_published_id') %}
+      <a href="{{ url_for('survey.survey_intro', pub_id=session.get('selected_published_id')) }}"
+         class="btn btn-outline-secondary btn-sm">
+        안내 다시보기
+      </a>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('survey.clear_responder') }}" class="ms-auto">
+      <button type="submit" class="btn btn-outline-danger btn-sm">설문 초기화</button>
+    </form>
+  </div>
+
+  <ul class="nav nav-tabs mb-3">
+    {# 관리자만 보이게 #}
+    {% if current_user.is_authenticated and current_user.is_admin %}
+      <li class="nav-item">
+        <a class="nav-link" href="{{ url_for('survey.designer') }}">설문 작성</a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" href="{{ url_for('survey.admin_surveys') }}">설문관리</a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" href="{{ url_for('survey.manager') }}">응답 관리</a>
+      </li>
+    {% endif %}
+
+    <li class="nav-item">
+      <a class="nav-link active" href="{{ url_for('survey.survey_list') }}">설문 응답</a>
+    </li>
+  </ul>
+
+  <form method="post" id="survey_form">
+    {% for q in page_questions %}
+      {% set global_idx = start_idx + loop.index0 %}
+      {% set key = 'q_' ~ global_idx %}
+      {% set is_required = q.get('required') %}
+      {% set saved_global = session.get('collected_responses', {}).get(q.question) %}
+
+      <div class="mb-3 question-block"
+           data-question-index="{{ global_idx }}"
+           data-question-text="{{ q.question }}"
+           data-required="{{ 1 if is_required else 0 }}"
+           data-has-groups="{% if q.type == '객관식' and q.choice_groups is defined and q.choice_groups %}1{% else %}0{% endif %}">
+
+        {# =========================
+           공통 라벨(설명문 제외)
+           ========================= #}
+
+        {# 설명문 #}
+        {% if q.type == "설명문" %}
+          {% set style_str =
+             "font-size: " ~ (q.font_size|default(14)) ~ "px; " ~
+             "color: " ~ (q.font_color|default('#000000')) ~ ";" %}
+          {% if q.font_weight %}{% set style_str = style_str ~ " font-weight: bold;" %}{% endif %}
+          <p style="{{ style_str }}">{{ q.question }}</p>
+
+        {# 주관식 #}
+        {% elif q.type == "주관식" %}
+          <label class="form-label">
+            <strong>{{ q.question }}</strong>
+            {% if is_required %}<span class="text-danger ms-1">*</span><small class="text-danger ms-1">필수</small>{% endif %}
+          </label>
+          <input type="text" class="form-control" name="{{ key }}"
+                 value="{{ saved_global if saved_global is not none else '' }}"
+                 style="max-width:480px;"
+                 {% if is_required %}required{% endif %}>
+
+        {# 객관식 #}
+        {% elif q.type == "객관식" %}
+          <label class="form-label">
+            <strong>{{ q.question }}</strong>
+            {% if is_required %}<span class="text-danger ms-1">*</span><small class="text-danger ms-1">필수</small>{% endif %}
+          </label>
+
+          {# 단일 선택 (라디오) #}
+          {% if q.allow_multiple is defined and not q.allow_multiple %}
+            {% for opt in q.options %}
+              <div class="form-check">
+                <input class="form-check-input" type="radio"
+                       name="{{ key }}" id="{{ key }}_{{ loop.index }}"
+                       value="{{ opt }}"
+                       {% if saved_global == [opt] %}checked{% endif %}>
+                <label class="form-check-label" for="{{ key }}_{{ loop.index }}">{{ opt }}</label>
+              </div>
+
+              {% if opt == "기타" %}
+                <div class="mt-1">
+                  <label class="form-label">기타 입력:</label>
+                  <input type="text" class="form-control" name="{{ key }}_other"
+                         value="{% if saved_global and saved_global[0] is string and saved_global[0].startswith('기타:') %}{{ saved_global[0]|replace('기타: ', '') }}{% endif %}"
+                         style="max-width:480px;">
+                </div>
+              {% endif %}
+            {% endfor %}
+
+          {# 다중 선택 (체크박스) + 그룹 제약 처리 #}
+          {% else %}
+            {% set saved_list = saved_global or [] %}
+            {% set groups = q.choice_groups if q.choice_groups is defined else [] %}
+
+            {% for opt in q.options %}
+              {% set opt_idx = loop.index0 %}
+
+              {# namespace 이용해 그룹 인덱스/제약 계산 #}
+              {% set ns = namespace(g_index=-1, g_min=0, g_max=9999) %}
+              {% for g in groups %}
+                {% if opt_idx >= g.start and opt_idx <= g.end %}
+                  {% set ns.g_index = loop.index0 %}
+                  {% set ns.g_min = g.min %}
+                  {% set ns.g_max = g.max %}
+                {% endif %}
+              {% endfor %}
+
+              <div class="form-check">
+                <input class="form-check-input mc-option" type="checkbox"
+                       name="{{ key }}" id="{{ key }}_{{ loop.index }}"
+                       value="{{ opt }}"
+                       data-group-index="{{ ns.g_index }}"
+                       data-group-min="{{ ns.g_min }}"
+                       data-group-max="{{ ns.g_max }}"
+                       {% if opt in saved_list %}checked{% endif %}>
+                <label class="form-check-label" for="{{ key }}_{{ loop.index }}">{{ opt }}</label>
+              </div>
+
+              {% if opt == "기타" %}
+                <div class="mt-1">
+                  <label class="form-label">기타 입력:</label>
+                  {# saved_list에 '기타: xxx' 가 들어있을 수 있음 -> 그 값만 뽑기 #}
+                  {% set other_txt = '' %}
+                  {% if saved_list %}
+                    {% for s in saved_list %}
+                      {% if s is string and s.startswith('기타:') %}
+                        {% set other_txt = s|replace('기타: ', '') %}
+                      {% endif %}
+                    {% endfor %}
+                  {% endif %}
+                  <input type="text" class="form-control" name="{{ key }}_other"
+                         value="{{ other_txt }}"
+                         style="max-width:480px;">
+                </div>
+              {% endif %}
+            {% endfor %}
+          {% endif %}
+
+        {# 표(행×열) #}
+        {% elif q.type == "표" %}
+          {% set t = q.table or {} %}
+          {% set rows = t.rows or [] %}
+          {% set cols = t.cols or [] %}
+          {% set mode = t.mode or 'single' %}
+          {% set merges = t.merges or [] %}
+          {% set cell_text = t.cell_text or {} %}
+          {% set borders = t.borders or {} %}
+          {% set bglobal = borders.global or {} %}
+          {% set bcells = borders.cells or {} %}
+
+          {# 2단 헤더 정보 #}
+          {% set header = t.header or {} %}
+          {% set groups = header.groups or [] %}
+          {# 열 그룹 제약 정보 #}
+          {% set col_choice_groups = t.choice_groups or [] %}
+
+          <label class="form-label d-block">
+            <strong>{{ q.question }}</strong>
+            {% if is_required %}<span class="text-danger ms-1">*</span><small class="text-danger ms-1">필수</small>{% endif %}
+          </label>
+
+          {# ✅ 표 저장값 복원: saved_global은 list(["행라벨: 값", ...]) 형태일 수 있음 #}
+          {% set saved_rows_map = {} %}
+          {% if saved_global and (saved_global is iterable) %}
+            {% for line in saved_global %}
+              {% if line is string and (':' in line) %}
+                {% set parts = line.split(':', 1) %}
+                {% set rlabel = parts[0].strip() %}
+                {% set rval = parts[1].strip() %}
+                {# Jinja에서 dict update: namespace 사용 #}
+                {% set _ = saved_rows_map.update({rlabel: rval}) %}
+              {% endif %}
+            {% endfor %}
+          {% endif %}
+
+          <style>
+            .tbl-{{ key }} { table-layout: fixed; width: 100%; }
+            .tbl-{{ key }} td, .tbl-{{ key }} th {
+              border: {{ (bglobal.width or 1)|int }}px {{ bglobal.style or 'solid' }} {{ bglobal.color or '#999' }};
+            }
+            .tbl-{{ key }} th.row-label { width: 35%; white-space: normal; }
+            @media (max-width: 576px) { .tbl-{{ key }} th.row-label { width: 20%; } }
+          </style>
+
+          <div class="table-responsive">
+            <table class="table table-sm align-middle tbl-{{ key }}">
+              <thead class="table-light">
+                {% set C = (cols|length if mode in ['single','multi'] else 1) %}
+
+                {# 1) 상위 그룹헤더 행 #}
+                {% if mode in ['single','multi'] and groups and (groups|length) > 0 %}
+                  {% set sorted_groups = groups|sort(attribute='start') %}
+                  {% set ns_h = namespace(cursor=0) %}
+                  <tr>
+                    <th class="table-light row-label">항목 \ 선택지</th>
+
+                    {% for g in sorted_groups %}
+                      {% set g_start = (g.start|int) %}
+                      {% set g_span  = (g.span|int) %}
+                      {% if g_start < 0 %}{% set g_start = 0 %}{% endif %}
+                      {% if g_span < 1 %}{% set g_span = 1 %}{% endif %}
+                      {% if g_start + g_span > C %}{% set g_span = C - g_start %}{% endif %}
+
+                      {% if g_span > 0 %}
+                        {% if g_start > ns_h.cursor %}
+                          <th colspan="{{ g_start - ns_h.cursor }}"></th>
+                          {% set ns_h.cursor = g_start %}
+                        {% endif %}
+                        <th class="text-center" colspan="{{ g_span }}">{{ g.label }}</th>
+                        {% set ns_h.cursor = g_start + g_span %}
+                      {% endif %}
+                    {% endfor %}
+
+                    {% if ns_h.cursor < C %}
+                      <th colspan="{{ C - ns_h.cursor }}"></th>
+                    {% endif %}
+                  </tr>
+                {% endif %}
+
+                {# 2) 기본 선택지 라벨 행 #}
+                <tr class="table-light">
+                  <th class="row-label"></th>
+                  {% if mode in ['single','multi'] %}
+                    {% for col in cols %}
+                      <th class="text-center">{{ col }}</th>
+                    {% endfor %}
+                  {% else %}
+                    <th class="text-center">응답</th>
+                  {% endif %}
+                </tr>
+              </thead>
+
+              <tbody>
+                {% set R = rows|length %}
+                {% for r in range(R) %}
+                  {% set rlabel = rows[r] %}
+                  {% set saved_rval = saved_rows_map.get(rlabel, '') %}
+                  <tr>
+                    <th class="small row-label">{{ rlabel }}</th>
+
+                    {% set data_cols = (cols|length if mode in ['single','multi'] else 1) %}
+                    {% for c in range(data_cols) %}
+                      {% set is_hidden = False %}
+                      {% set rs = 1 %}{% set cs = 1 %}
+                      {% for m in merges %}
+                        {% if r >= m.r and r < m.r + m.rowspan and c >= m.c and c < m.c + m.colspan %}
+                          {% if r == m.r and c == m.c %}
+                            {% set rs = m.rowspan %}{% set cs = m.colspan %}
+                          {% else %}
+                            {% set is_hidden = True %}
+                          {% endif %}
+                        {% endif %}
+                      {% endfor %}
+
+                      {% if not is_hidden %}
+                        {% set k = r ~ ',' ~ c %}
+                        {% set inline = '' %}
+                        {% if bcells.get(k) and bcells[k].get('all') %}
+                          {% set b = bcells[k]['all'] %}
+                          {% set inline = 'style="border:' ~ (b.width or 1) ~ 'px ' ~ (b.style or 'solid') ~ ' ' ~ (b.color or '#999') ~ ';"' %}
+                        {% endif %}
+
+                        <td rowspan="{{ rs }}" colspan="{{ cs }}" {{ inline|safe }}>
+                          {% if cell_text.get(k) %}
+                            <span class="text-muted small">{{ cell_text[k] }}</span>
+                          {% else %}
+                            {% if mode == 'single' %}
+                              {% set value_label = cols[c] %}
+                              <div class="form-check d-flex justify-content-center">
+                                <input class="form-check-input" type="radio"
+                                       name="{{ key }}_row_{{ r }}" value="{{ value_label }}"
+                                       {% if saved_rval == value_label %}checked{% endif %}>
+                              </div>
+
+                            {% elif mode == 'multi' %}
+                              {% set value_label = cols[c] %}
+                              {% set selected_list = [] %}
+                              {% if saved_rval %}
+                                {% set selected_list = saved_rval.split(',') | map('trim') | list %}
+                              {% endif %}
+
+                              {% set ns_c = namespace(g_index=-1, g_min=0, g_max=9999) %}
+                              {% for g in col_choice_groups %}
+                                {% if c >= g.start and c <= g.end %}
+                                  {% set ns_c.g_index = loop.index0 %}
+                                  {% set ns_c.g_min = g.min %}
+                                  {% set ns_c.g_max = g.max %}
+                                {% endif %}
+                              {% endfor %}
+
+                              <div class="form-check d-flex justify-content-center">
+                                <input class="form-check-input matrix-mc-option" type="checkbox"
+                                       name="{{ key }}_row_{{ r }}" value="{{ value_label }}"
+                                       data-row-index="{{ r }}"
+                                       data-row-label="{{ rlabel }}"
+                                       data-group-index="{{ ns_c.g_index }}"
+                                       data-group-min="{{ ns_c.g_min }}"
+                                       data-group-max="{{ ns_c.g_max }}"
+                                       {% if value_label in selected_list %}checked{% endif %}>
+                              </div>
+
+                            {% else %}
+                              <input type="text" class="form-control form-control-sm"
+                                     name="{{ key }}_row_{{ r }}_text" placeholder="답변을 입력하세요"
+                                     value="{{ saved_rval }}"
+                                     {% if is_required %}required{% endif %}>
+                            {% endif %}
+                          {% endif %}
+                        </td>
+                      {% endif %}
+                    {% endfor %}
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+        {# 예비 #}
+        {% else %}
+          <label class="form-label">
+            <strong>{{ q.question }}</strong>
+            {% if is_required %}<span class="text-danger ms-1">*</span><small class="text-danger ms-1">필수</small>{% endif %}
+          </label>
+          <input type="text" class="form-control" name="{{ key }}" style="max-width:480px;"
+                 value="{{ saved_global if saved_global is not none else '' }}"
+                 {% if is_required %}required{% endif %}>
+        {% endif %}
+      </div>
+    {% endfor %}
+
+    <div class="d-flex justify-content-between">
+      {% if current_page > 0 %}
+        <button type="submit" name="action" value="prev_page" class="btn btn-secondary">이전</button>
+      {% else %}
+        <span></span>
+      {% endif %}
+
+      {% if current_page < total_pages - 1 %}
+        <button type="submit" name="action" value="next_page" class="btn btn-primary">다음</button>
+      {% else %}
+        <button type="submit" name="action" value="submit_response" class="btn btn-success">설문 제출</button>
+      {% endif %}
+    </div>
+  </form>
+
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const form = document.getElementById('survey_form');
+  if (!form) return;
+
+  // 1) 객관식(다중) 즉시 제약: 그룹별 최대 선택 수 초과 방지
+  const blocks = form.querySelectorAll('.question-block');
+  blocks.forEach(block => {
+    const qText = block.getAttribute('data-question-text') || '';
+    const checkboxes = block.querySelectorAll('input.mc-option[type="checkbox"]');
+    if (checkboxes.length === 0) return;
+
+    checkboxes.forEach(cb => {
+      cb.addEventListener('change', function() {
+        const gIndex = parseInt(cb.dataset.groupIndex || '-1', 10);
+        if (gIndex < 0) return;
+
+        const gMax = parseInt(cb.dataset.groupMax || '9999', 10);
+        if (!cb.checked) return;
+
+        let count = 0;
+        checkboxes.forEach(other => {
+          const gi = parseInt(other.dataset.groupIndex || '-1', 10);
+          if (gi === gIndex && other.checked) count++;
+        });
+
+        if (count > gMax) {
+          cb.checked = false;
+          alert('[' + qText + '] 문항에서 이 그룹은 최대 ' + gMax + '개까지 선택할 수 있습니다.');
+        }
+      });
+    });
+  });
+
+  // 2) 표(행×열, mode=multi) 즉시 제약: 행·그룹별 최대 선택 수 초과 방지
+  const matrixBlocks = form.querySelectorAll('.question-block');
+  matrixBlocks.forEach(block => {
+    const qText = block.getAttribute('data-question-text') || '';
+    const matrixCbs = block.querySelectorAll('input.matrix-mc-option[type="checkbox"]');
+    if (matrixCbs.length === 0) return;
+
+    matrixCbs.forEach(cb => {
+      cb.addEventListener('change', function() {
+        const rowIdx = cb.dataset.rowIndex;
+        const rowLabel = cb.dataset.rowLabel || '';
+        const gIndex = parseInt(cb.dataset.groupIndex || '-1', 10);
+        if (gIndex < 0) return;
+
+        const gMax = parseInt(cb.dataset.groupMax || '9999', 10);
+        if (!cb.checked) return;
+
+        let count = 0;
+        matrixCbs.forEach(other => {
+          if (other.dataset.rowIndex === rowIdx) {
+            const gi = parseInt(other.dataset.groupIndex || '-1', 10);
+            if (gi === gIndex && other.checked) count++;
+          }
+        });
+
+        if (count > gMax) {
+          cb.checked = false;
+          alert('[' + qText + '] 문항의 행 "' + rowLabel + '" 에서 이 그룹은 최대 ' + gMax + '개까지 선택할 수 있습니다.');
+        }
+      });
+    });
+  });
+
+  // 3) 제출 시 최종 검증: min/max 모두 검사
+  form.addEventListener('submit', function(e) {
+    // 3-1) 일반 객관식(다중) 그룹 제약 검사
+    const gBlocks = form.querySelectorAll('.question-block[data-has-groups="1"]');
+    for (const block of gBlocks) {
+      const qText = block.getAttribute('data-question-text') || '';
+      const checkboxes = block.querySelectorAll('input.mc-option[type="checkbox"]');
+      const groupInfo = {};
+
+      checkboxes.forEach(cb => {
+        const gIndex = parseInt(cb.dataset.groupIndex || '-1', 10);
+        if (gIndex < 0) return;
+        const gMin = parseInt(cb.dataset.groupMin || '0', 10);
+        const gMax = parseInt(cb.dataset.groupMax || '9999', 10);
+
+        if (!groupInfo[gIndex]) groupInfo[gIndex] = { count: 0, min: gMin, max: gMax };
+        if (cb.checked) groupInfo[gIndex].count += 1;
+      });
+
+      for (const gIndex in groupInfo) {
+        const info = groupInfo[gIndex];
+        if (info.count < info.min || info.count > info.max) {
+          alert('[' + qText + '] 문항의 선택이 올바르지 않습니다.\n\n각 그룹은 최소 ' + info.min + '개, 최대 ' + info.max + '개를 선택해야 합니다.');
+          e.preventDefault(); e.stopPropagation(); return false;
+        }
+      }
+    }
+
+    // 3-2) 표(행×열) 객관식·다중(mode=multi) 열 그룹 제약 검사
+    const mBlocks = form.querySelectorAll('.question-block');
+    for (const block of mBlocks) {
+      const qText = block.getAttribute('data-question-text') || '';
+      const matrixCbs = block.querySelectorAll('input.matrix-mc-option[type="checkbox"]');
+      if (matrixCbs.length === 0) continue;
+
+      const rowsMap = {};
+      matrixCbs.forEach(cb => {
+        const rowIdx = cb.dataset.rowIndex;
+        const rowLabel = cb.dataset.rowLabel || '';
+        const gIndex = parseInt(cb.dataset.groupIndex || '-1', 10);
+        if (gIndex < 0) return;
+        const gMin = parseInt(cb.dataset.groupMin || '0', 10);
+        const gMax = parseInt(cb.dataset.groupMax || '9999', 10);
+
+        if (!rowsMap[rowIdx]) rowsMap[rowIdx] = {};
+        if (!rowsMap[rowIdx][gIndex]) rowsMap[rowIdx][gIndex] = { count: 0, min: gMin, max: gMax, rowLabel: rowLabel };
+        if (cb.checked) rowsMap[rowIdx][gIndex].count += 1;
+      });
+
+      for (const rowIdx in rowsMap) {
+        const groupInfo2 = rowsMap[rowIdx];
+        for (const gIndex in groupInfo2) {
+          const info = groupInfo2[gIndex];
+          if (info.count < info.min || info.count > info.max) {
+            alert('[' + qText + '] 문항의 행 "' + (info.rowLabel || '') + '" 에서 선택이 올바르지 않습니다.\n\n각 그룹은 최소 ' + info.min + '개, 최대 ' + info.max + '개를 선택해야 합니다.');
+            e.preventDefault(); e.stopPropagation(); return false;
+          }
+        }
+      }
+    }
+  });
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,10 @@
+<!-- templates/view_details.html -->
+{% extends "base.html" %}
+{% block title %}응답 세부 정보: {{ survey_name }}{% endblock %}
+{% block content %}
+<h1 class="mb-4">응답 세부 정보: {{ survey_name }}</h1>
+<a href="{{ url_for('survey.manager') }}" class="btn btn-link">&larr; 돌아가기</a>
+<div>
+  {{ details|safe }}
+</div>
+{% endblock %}

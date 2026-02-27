@@ -1,0 +1,146 @@
+<!-- templates/admin_surveys.html -->
+{% extends "base.html" %}
+{% block title %}설문관리{% endblock %}
+{% block content %}
+
+<div class="container mt-4">
+  <h3 class="mb-3">설문관리 (Admin)</h3>
+
+  <!-- Navigation Tabs -->
+  <ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+      <a class="nav-link" href="{{ url_for('survey.designer') }}">설문 작성</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link active" href="{{ url_for('survey.admin_surveys') }}">설문관리</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="{{ url_for('survey.survey_list') }}">설문목록(사용자)</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="{{ url_for('survey.manager') }}">응답 관리</a>
+    </li>
+  </ul>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ 'warning' if category=='warning' else 'info' if category=='info' else category }} mb-2">
+          {{ message }}
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <a class="btn btn-primary btn-sm" href="{{ url_for('survey.designer') }}">+ 새 설문 만들기(작성)</a>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><strong>게시된 설문 목록</strong></div>
+    <div class="card-body">
+
+      {% if not surveys or surveys|length == 0 %}
+        <div class="alert alert-warning mb-0">현재 게시된 설문이 없습니다.</div>
+      {% else %}
+        <div class="table-responsive">
+          <table class="table table-bordered align-middle">
+            <thead class="table-light">
+              <tr>
+                <th style="width:80px;">ID</th>
+                <th style="min-width:220px;">제목</th>
+                <th style="min-width:260px;">설명</th>
+                <th style="width:110px;">노출</th>
+                <th style="width:180px;">게시일</th>
+                <th style="width:320px;">관리</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {% for s in surveys %}
+                {% set sid = s['id'] %}
+                {% set title = s['title'] %}
+                {% set desc = s['description'] %}
+                {% set is_active = s['is_active'] %}
+                {% set uploaded_at = s['uploaded_at'] %}
+
+                <tr>
+                  <td>{{ sid }}</td>
+
+                  <td>
+                    <div class="fw-semibold">{{ title if title else '제목 없음' }}</div>
+                    <div class="small text-muted">pub_id={{ sid }}</div>
+                  </td>
+
+                  <td>
+                    {% if desc %}
+                      <div class="text-muted">{{ desc }}</div>
+                    {% else %}
+                      <div class="text-muted small">-</div>
+                    {% endif %}
+                  </td>
+
+                  <td>
+                    {% if is_active == 1 %}
+                      <span class="badge bg-success">ON</span>
+                    {% else %}
+                      <span class="badge bg-secondary">OFF</span>
+                    {% endif %}
+                  </td>
+
+                  <td>
+                    <span class="text-muted">{{ uploaded_at }}</span>
+                  </td>
+
+                  <td class="d-flex flex-wrap gap-2">
+                    <!-- 미리보기: 사용자 인트로로 이동 -->
+                    <a class="btn btn-sm btn-outline-info"
+                       href="{{ url_for('survey.survey_intro', pub_id=sid) }}">
+                      미리보기
+                    </a>
+
+                    <!-- 노출 토글 -->
+                    <form method="post"
+                          action="{{ url_for('survey.admin_surveys_toggle', pub_id=sid) }}"
+                          class="d-inline">
+                      {% if is_active == 1 %}
+                        <button type="submit" class="btn btn-sm btn-outline-secondary"
+                                onclick="return confirm('이 설문을 비노출(OFF)로 전환할까요?');">
+                          OFF로
+                        </button>
+                      {% else %}
+                        <button type="submit" class="btn btn-sm btn-success"
+                                onclick="return confirm('이 설문을 노출(ON)로 전환할까요?');">
+                          ON으로
+                        </button>
+                      {% endif %}
+                    </form>
+
+                    <!-- 삭제 -->
+                    <form method="post"
+                          action="{{ url_for('survey.admin_surveys_delete', pub_id=sid) }}"
+                          class="d-inline">
+                      <button type="submit" class="btn btn-sm btn-danger"
+                              onclick="return confirm('정말 삭제하시겠습니까? (복구 불가)');">
+                        삭제
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+
+              {% endfor %}
+            </tbody>
+
+          </table>
+        </div>
+
+        <div class="small text-muted mt-2">
+          * 사용자 설문 목록(/surveys)에는 <b>노출(ON)</b> 설문만 보입니다.
+        </div>
+      {% endif %}
+
+    </div>
+  </div>
+</div>
+
+{% endblock %}

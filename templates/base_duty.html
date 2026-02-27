@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>{% block title %}당직근무 관리{% endblock %}</title>
+  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-light bg-light">
+    <a class="navbar-brand" href="{{ url_for('duty_management.index') }}">당직근무 관리</a>
+    <div class="collapse navbar-collapse">
+      <ul class="navbar-nav mr-auto">
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('duty_management.schedule') }}">근무편성</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('duty_management.swap') }}">근무교대</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('duty_management.delete_duty') }}">근무자 삭제</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('duty_management.worker_management') }}">근무자 명단 관리</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('duty_management.deletion_log_view') }}">삭제 인원 로그</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('duty_management.save_schedule') }}">근무표 저장</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('duty_management.load_schedule') }}">근무표 불러오기</a></li>
+      </ul>
+    </div>
+  </nav>
+  
+  <div class="container mt-4">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="close" data-dismiss="alert" aria-label="닫기">
+              <span aria-hidden="true">&times;</span>
+            </button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </div>
+  
+  <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.2/dist/js/bootstrap.bundle.min.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

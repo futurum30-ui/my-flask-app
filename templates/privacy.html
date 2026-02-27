@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}개인정보 처리방침{% endblock %}
+{% block content %}
+<div class="container mt-4" style="height:80vh; overflow-y:auto; border:1px solid #ddd; padding:1rem; background:#fff;">
+  <h3>개인정보 수집 및 이용 동의서</h3>
+  <p>  
+    1. 수집하는 개인정보 항목<br>
+    - 필수항목: 이름, 성별, 생년월일, 연락처, 이메일<br>
+    - 선택항목: 없음
+  </p>
+  <p>  
+    2. 개인정보의 수집 및 이용 목적<br>
+    수집한 개인정보는 다음의 목적을 위해 이용됩니다.<br>
+    - 군 간부 모집에 대한 설문 및 의견 수렴<br>
+    - 모집 관련 정보 제공 및 안내<br>
+    - 통계 분석 및 서비스 개선<br>
+    - 민원 처리 및 고객 응대
+  </p>
+  <p>  
+    3. 개인정보의 보유 및 이용 기간<br>
+    - 수집된 개인정보는 회원 탈퇴 시까지 보유 및 이용됩니다.<br>
+    - 단, 관련 법령에 따라 일정 기간 보존이 필요한 경우 해당 법령에 따라 보관됩니다.
+  </p>
+  <p>  
+    4. 동의 거부 권리 및 불이익 안내<br>
+    귀하는 개인정보 제공에 동의하지 않으실 수 있습니다.<br>
+    단, 필수항목에 대한 동의를 거부할 경우, 설문 참여 및 모집 관련 서비스 이용이 제한될 수 있습니다.
+  </p>
+  <!-- … 더 많은 조항을 여기에 추가 … -->
+  
+  <div class="text-end mt-3">
+    <button class="btn btn-secondary" onclick="window.close();">닫기</button>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+<!-- templates/responder_instructions.html -->
+{% extends "base.html" %}
+{% block title %}설문 안내{% endblock %}
+{% block content %}
+
+<div class="container mt-4">
+  <h1 class="mb-3">설문 안내</h1>
+
+  {# (선택) 라우트에서 pub_title / pub_description 넘겼다면 표시 #}
+  {% if pub_title %}
+    <h4 class="mb-1">{{ pub_title }}</h4>
+  {% endif %}
+  {% if pub_description %}
+    <p class="text-muted mb-3">{{ pub_description }}</p>
+  {% endif %}
+
+  {% if survey and survey.instruction_image %}
+    <div class="mb-3">
+      <img src="{{ survey.instruction_image }}" alt="설문 안내 이미지" class="img-fluid rounded">
+    </div>
+  {% else %}
+    <div class="alert alert-secondary">
+      설문 안내 이미지가 아직 설정되지 않았습니다.
+    </div>
+  {% endif %}
+
+  <div class="d-flex gap-2 mt-3">
+    {# pub_id가 있으면: 선택된 설문 시작(권장 플로우) #}
+    {% if pub_id %}
+      <a href="{{ url_for('survey.survey_start', pub_id=pub_id) }}" class="btn btn-primary">
+        설문 시작하기
+      </a>
+    {% else %}
+      {# fallback: 기존 로직(업로드 설문 등) #}
+      <a href="{{ url_for('survey.responder_start') }}" class="btn btn-primary">
+        설문 시작하기
+      </a>
+    {% endif %}
+
+    {# 사용자 설문목록으로 돌아가기 #}
+    <a href="{{ url_for('survey.survey_list') }}" class="btn btn-outline-secondary">
+      설문 목록으로
+    </a>
+  </div>
+</div>
+
+{% endblock %}

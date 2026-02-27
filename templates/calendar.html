@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+
+{% block title %}간부 모집일정{% endblock %}
+
+{% block extra_head %}
+  <!-- FullCalendar CSS & JS -->
+  <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.5/index.global.min.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.5/index.global.min.js"></script>
+  <!-- Google Fonts: Noto Sans KR (예시) -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background: #f8f9fa;
+    }
+    /* 달력 컨테이너 카드 스타일 */
+    .calendar-container {
+      position: relative;
+      background: #fff;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      margin-bottom: 40px;
+      /* PC에서는 기본 높이를 자동으로 사용 */
+    }
+    /* 범례(legend) 스타일 */
+    #legend {
+      position: absolute;
+      top: 20px;
+      right: 200px;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      padding: 10px;
+      z-index: 1000;
+      width: 180px;
+      border-radius: 4px;
+    }
+    #legend h5 {
+      margin-top: 0;
+      font-size: 16px;
+      border-bottom: 1px solid #e0e0e0;
+      padding-bottom: 5px;
+      margin-bottom: 10px;
+    }
+    #legend ul {
+      list-style: none;
+      padding-left: 0;
+      margin-bottom: 0;
+    }
+    #legend li {
+      margin-bottom: 5px;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+    }
+    #legend span {
+      display: inline-block;
+      width: 15px;
+      height: 15px;
+      margin-right: 8px;
+      border-radius: 3px;
+    }
+    /* FullCalendar 영역 */
+    #calendar {
+      margin-bottom: 20px;
+    }
+    /* 이벤트 목록 스타일 */
+    #event-list {
+      background: #fff;
+      padding: 15px;
+      border-radius: 4px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    }
+    #event-list h5 {
+      font-size: 18px;
+      margin-bottom: 15px;
+      border-bottom: 1px solid #e0e0e0;
+      padding-bottom: 5px;
+    }
+    #event-list ul {
+      list-style: none;
+      padding-left: 0;
+    }
+    #event-list li {
+      padding: 8px 0;
+      border-bottom: 1px solid #f1f1f1;
+      font-size: 14px;
+    }
+    /* 모바일 대응 CSS: 최대 576px 이하 */
+    @media (max-width: 576px) {
+      .calendar-container {
+         padding: 10px;
+         margin-bottom: 20px;
+         min-height: 500px;  /* 컨테이너 높이를 늘려서 여유 공간 제공 */
+      }
+      /* 범례: 절대 위치 대신 상대 위치로 배치 */
+      #legend {
+         position: relative;
+         width: 100%;
+         top: 0;
+         right: 0;
+         margin-bottom: 10px;
+         text-align: center;
+      }
+      #legend h5 {
+         font-size: 14px;
+      }
+      #legend li {
+         font-size: 12px;
+      }
+      #calendar {
+         font-size: 0.9em;
+      }
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <div class="calendar-container">
+    <h1 class="mb-4">간부 모집일정</h1>
+    
+    <!-- 모집구분별 범례 표시 -->
+    <div id="legend">
+      <h5>모집구분</h5>
+      <ul>
+        {% for item in legend %}
+        <li>
+          <span style="background-color: {{ item.backgroundColor }}; border: 1px solid {{ item.borderColor }};"></span>
+          {{ item.모집구분 }}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  
+    <!-- FullCalendar 렌더링 영역 -->
+    <div id="calendar"></div>
+  </div>
+  
+  <!-- 현재 달의 이벤트 목록 표시 영역 -->
+  <div id="event-list" class="p-3">
+    <h5>이번 달 일정</h5>
+    <!-- JavaScript에서 목록 내용이 삽입됩니다. -->
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    var eventsData = {{ events|safe }};
+    var calendarEl = document.getElementById('calendar');
+    var eventListEl = document.getElementById('event-list');
+
+    // 현재 달력의 날짜 범위(viewStart ~ viewEnd)와 이벤트의 [start, end) 기간이 겹치는 이벤트를 필터링하는 함수
+    function renderEventList(viewStart, viewEnd) {
+      var startDate = new Date(viewStart);
+      var endDate = new Date(viewEnd);
+      
+      var filteredEvents = eventsData.filter(function(event) {
+        var eventStart = new Date(event.start);
+        var eventEnd = new Date(event.end);
+        return eventEnd > startDate && eventStart < endDate;
+      });
+      
+      var listHtml = '';
+      if (filteredEvents.length === 0) {
+        listHtml = '<p>해당 월에 일정이 없습니다.</p>';
+      } else {
+        listHtml = '<ul>';
+        filteredEvents.forEach(function(event) {
+          listHtml += '<li>' 
+                   + '<strong>' + event.title + '</strong><br>'
+                   + event.start + ' ~ ' + event.end 
+                   + ' (' + event.모집구분 + ')'
+                   + '</li>';
+        });
+        listHtml += '</ul>';
+      }
+      eventListEl.innerHTML = '<h5>이번 달 일정</h5>' + listHtml;
+    }
+
+    // FullCalendar 옵션: 모바일에서는 달력 크기를 줄이기 위한 옵션을 추가합니다.
+    var calendarOptions = {
+      initialView: 'dayGridMonth',
+      locale: 'ko',
+      events: eventsData,
+      datesSet: function(info) {
+        renderEventList(info.startStr, info.endStr);
+      }
+    };
+
+    // 모바일 환경에서만 달력 옵션 조정
+    if(window.innerWidth <= 576){
+      calendarOptions.height = 400;     // 달력 자체 높이를 줄임
+      calendarOptions.aspectRatio = 1;  // 가로세로 비율을 낮춰서 세로 크기를 더 줄임
+    }
+
+    var calendar = new FullCalendar.Calendar(calendarEl, calendarOptions);
+    calendar.render();
+  });
+</script>
+{% endblock %}

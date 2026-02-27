@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container" style="max-width: 900px;">
+  <div class="d-flex align-items-center justify-content-between mt-3 mb-2">
+    <h2 class="mb-0">{{ survey.name }} — 응답 입력</h2>
+    <div>
+      {% if visibility == 'public' %}
+        <span class="badge text-bg-success">공개</span>
+      {% else %}
+        <span class="badge text-bg-warning">제한</span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="text-muted mb-3">업로드 일시: <code>{{ uploaded_at }}</code></div>
+
+  <form method="post" action="{{ url_for('survey_submit', name=survey.name) }}">
+    <ol class="mt-2">
+      {% for q in survey.questions %}
+        {% set idx = loop.index0 %}
+        {% set base = 'q_' ~ idx %}
+        <li class="mb-3">
+          <div class="fw-bold">{{ q.question }}</div>
+
+          {% if q.type == '객관식' and q.options %}
+            <div class="mt-1">
+              {% for opt in q.options %}
+                {% if opt == '기타' %}
+                  <div class="form-check d-flex align-items-center gap-2 my-1">
+                    <input class="form-check-input other-toggle" type="checkbox" id="{{ base }}_opt_{{ loop.index }}" name="{{ base }}[]" value="기타" data-other="#{{ base }}_other_input">
+                    <label class="form-check-label" for="{{ base }}_opt_{{ loop.index }}">기타</label>
+                    <input type="text" class="form-control form-control-sm" id="{{ base }}_other_input" name="{{ base }}_other" placeholder="기타 내용" disabled style="max-width: 320px;">
+                  </div>
+                {% else %}
+                  <div class="form-check my-1">
+                    <input class="form-check-input" type="checkbox" id="{{ base }}_opt_{{ loop.index }}" name="{{ base }}[]" value="{{ opt }}">
+                    <label class="form-check-label" for="{{ base }}_opt_{{ loop.index }}">{{ opt }}</label>
+                  </div>
+                {% endif %}
+              {% endfor %}
+            </div>
+          {% else %}
+            <!-- 주관식 -->
+            <input type="text" class="form-control mt-1" name="{{ base }}" placeholder="답변을 입력하세요">
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+
+    <div class="mt-4 d-flex gap-2">
+      <a class="btn btn-secondary" href="{{ url_for('survey_detail', name=survey.name) }}">← 설문 정보</a>
+      <button type="submit" class="btn btn-primary">응답 제출</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// '기타' 체크 시 텍스트박스 활성/비활성
+document.addEventListener('change', function(e) {
+  if (e.target.classList.contains('other-toggle')) {
+    const inputSel = e.target.getAttribute('data-other');
+    const input = document.querySelector(inputSel);
+    if (input) input.disabled = !e.target.checked;
+  }
+});
+</script>
+{% endblock %}

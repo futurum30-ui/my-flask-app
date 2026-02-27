@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container" style="max-width: 900px;">
+  <div class="d-flex align-items-center justify-content-between mt-3 mb-2">
+    <h2 class="mb-0">{{ survey.name }}</h2>
+    <div>
+      {% if visibility == 'public' %}
+        <span class="badge text-bg-success">공개</span>
+      {% else %}
+        <span class="badge text-bg-warning">제한</span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="text-muted mb-3">업로드 일시: <code>{{ uploaded_at }}</code></div>
+
+  <h5>문항 (총 {{ survey.questions|length }}개)</h5>
+  <ol class="mt-2">
+    {% for q in survey.questions %}
+      <li class="mb-2">
+        <strong>{{ q.question }}</strong>
+        {% if q.type == '객관식' and q.options %}
+          <div class="text-muted">옵션: {{ q.options|join(', ') }}</div>
+        {% else %}
+          <div class="text-muted">주관식</div>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+
+  <div class="mt-4 d-flex gap-2">
+    <a class="btn btn-secondary" href="{{ url_for('survey_list') }}">← 목록으로</a>
+    <!-- 웹에서 바로 응답 입력을 붙일 예정이면, 다음 단계에서 응답 폼 라우트로 연결 -->
+    <a class="btn btn-primary" href="{{ url_for('survey_fill', name=survey.name) }}">이 설문 응답하기</a>
+  </div>
+</div>
+{% endblock %}

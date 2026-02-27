@@ -1,0 +1,58 @@
+# =========================
+# Python cache
+# =========================
+__pycache__/
+*.pyc
+*.pyo
+
+# =========================
+# Conda / Virtual Environment
+# =========================
+.conda/
+env/
+venv/
+conda-meta/
+
+# =========================
+# IDE / Editor
+# =========================
+.vscode/
+.idea/
+
+# =========================
+# Flask runtime files
+# =========================
+flask_cache/
+flask_session_dir/
+instance/
+
+# =========================
+# Build / backup
+# =========================
+build/
+backup/
+
+# =========================
+# Local databases
+# =========================
+*.db
+*.sqlite3
+
+# =========================
+# Data / analysis outputs
+# =========================
+data/
+trends_out/
+analyzer/
+crawler/
+
+# =========================
+# Environment variables
+# =========================
+.env
+
+# =========================
+# OS junk files
+# =========================
+.DS_Store
+Thumbs.db
